@@ -1,0 +1,5 @@
+{
+  "kind": "model",
+  "version": 1,
+  "weights": {"detail": 12, "shadow": 0.1, "highlight": 0.1, "exposure": 0.01}
+}

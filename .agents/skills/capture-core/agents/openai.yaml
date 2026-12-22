@@ -1,0 +1,4 @@
+interface:
+  display_name: "Capture Core"
+  short_description: "Plan photo sequences and test offline SDK rules"
+  default_prompt: "Use $capture-core to plan a carousel from my logged metadata and explain exclusions."

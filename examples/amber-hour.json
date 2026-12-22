@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "kind": "preset",
+  "params": {
+    "exposure": 0.15,
+    "contrast": 5,
+    "highlights": -16,
+    "shadows": 10,
+    "vibrance": 12,
+    "temperature": 6100,
+    "tint": 5
+  }
+}

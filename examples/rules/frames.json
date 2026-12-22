@@ -1,0 +1,7 @@
+[
+  {"id": 1, "ext": "raf", "iso": 8000, "rating": 3, "has_recipe": true},
+  {"id": 2, "ext": "jpg", "iso": 200, "rating": 2},
+  {"id": 3, "ext": "raf", "iso": 6400, "rating": 5, "width": 4000},
+  {"id": 4, "ext": "raf", "iso": 12800, "flag": "reject"},
+  {"id": 5, "ext": "raf", "iso": 6400, "rating": 3, "tags": ["review:noise"]}
+]

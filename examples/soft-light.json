@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "kind": "preset",
+  "params": {
+    "exposure": 0.25,
+    "highlights": -24,
+    "shadows": 16,
+    "vibrance": 8
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "kind": "preset",
+  "params": {
+    "contrast": 18,
+    "highlights": -14,
+    "blacks": -8,
+    "saturation": -100
+  }
+}

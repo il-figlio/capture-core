@@ -1,0 +1,10 @@
+# Synthetic calibration table, red and blue exchanged
+LUT_3D_SIZE 2
+0 0 0
+0 0 1
+0 1 0
+0 1 1
+1 0 0
+1 0 1
+1 1 0
+1 1 1

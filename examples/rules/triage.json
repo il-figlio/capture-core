@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "rules",
+  "order": "-rating",
+  "rules": [
+    {
+      "label": "Print shortlist",
+      "when": [["rating", "gte", 4], ["width", "gte", 3000]],
+      "tags": ["review:print"]
+    },
+    {
+      "label": "High ISO review",
+      "when": [["ext", "eq", "raf"], ["iso", "gte", 6400]],
+      "tags": ["review:noise"],
+      "edit": {"sharpen": 10}
+    }
+  ]
+}

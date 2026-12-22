@@ -1,0 +1,51 @@
+[
+  {
+    "id": "soft-light",
+    "kind": "preset",
+    "name": "Soft Light",
+    "sha256": "4866b7aaf92f460b80ad6ecd262d5214323129571ff8a6e4b3ab372ae4e93a24",
+    "version": 1
+  },
+  {
+    "id": "silver-mono",
+    "kind": "preset",
+    "name": "Silver Mono",
+    "sha256": "b9905ed9bcfb645524cde43af87d12b5611374b8435412a6df7d4baf57315ceb",
+    "version": 1
+  },
+  {
+    "id": "amber-hour",
+    "kind": "preset",
+    "name": "Amber Hour",
+    "sha256": "2ca2fa602bb447a089d8585205e52ac01de7a9320b7a6378f45b989074307519",
+    "version": 1
+  },
+  {
+    "id": "gentle",
+    "kind": "transform",
+    "name": "Gentle Light",
+    "sha256": "d4a122e9c4aaa9c35616fd1822d1deb3606be9882053d9c5dd5b4fc03c0f8138",
+    "version": 1
+  },
+  {
+    "id": "triage",
+    "kind": "rules",
+    "name": "Print and noise review",
+    "sha256": "c9523ca7124cea3347d7ec1b523e9ee9e5ab6a618635c97f04bd61639e18dc8a",
+    "version": 1
+  },
+  {
+    "id": "detail-first",
+    "name": "Detail first",
+    "kind": "model",
+    "version": 1,
+    "sha256": "12f999f50bbc4981149829dd98214d9a048f6303ad657368d2102b264279048b"
+  },
+  {
+    "id": "mini-review",
+    "name": "Synthetic pair review",
+    "kind": "dataset",
+    "version": 1,
+    "sha256": "81684efeddec688ceeb90ef855689bbce6b3a9ffc5a644f272673fa1f05ccfc2"
+  }
+]

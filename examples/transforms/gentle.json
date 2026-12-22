@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "kind": "transform",
+  "steps": [
+    ["scale", "exposure", 0.5],
+    ["scale", "highlights", 0.5],
+    ["scale", "shadows", 0.5],
+    ["scale", "vibrance", 0.5]
+  ]
+}
