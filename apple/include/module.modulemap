@@ -1,0 +1,4 @@
+module CaptureCoreFFI {
+    header "CaptureCoreFFI.h"
+    export *
+}

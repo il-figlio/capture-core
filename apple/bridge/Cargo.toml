@@ -1,0 +1,17 @@
+[package]
+name = "capture-core-ffi"
+version = "0.1.1"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+capture-core = { path = "../.." }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

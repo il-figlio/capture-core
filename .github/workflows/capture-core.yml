@@ -17,3 +17,17 @@ jobs:
         run: |
           if [ -f capture_core/check.sh ]; then cd capture_core; fi
           sh check.sh
+      - name: Exercise the installed Python SDK
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sdk"
+          . "$RUNNER_TEMP/sdk/bin/activate"
+          python -m pip install --no-deps .
+          python -I -m capture_core.sdk examples/soft-light.json --entries 1 2
+          python -I -m capture_core.registry
+      - name: Build Apple slices and run Swift integration tests
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/build-xcframework.sh
+          swift test --scratch-path target/swift

@@ -52,10 +52,8 @@ fn self_test() -> Result<(), String> {
     let preset = parse_preset(&["saturation=-100".into()])?;
     Cpu.render_rgba(&mut frame, &preset)
         .map_err(|_| "render self-test failed")?;
-    if !frame
-        .chunks_exact(4)
-        .all(|pixel| pixel == [127, 127, 127, 47])
-    {
+    let (pixels, remainder) = frame.as_chunks::<4>();
+    if !remainder.is_empty() || !pixels.iter().all(|pixel| *pixel == [127, 127, 127, 47]) {
         return Err("render self-test returned unexpected pixels".into());
     }
     writeln!(
