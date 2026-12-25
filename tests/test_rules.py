@@ -49,9 +49,25 @@ class RuleTests(unittest.TestCase):
         result = rules.plan(spec, rows)
         self.assertEqual([len(s['entry_ids']) for s in result['scripts']], [500, 1])
         self.assertEqual(result['scripts'][1]['entry_ids'], [501])
-        rows[0]['tags'] = [str(i) for i in range(32)]
-        with self.assertRaises(ValueError):
-            rules.plan(spec, rows)
+        for size in (32, 33):
+            rows[0]['tags'] = [str(i) for i in range(size)]
+            result = rules.plan(spec, rows)
+            full, other = result['hits'][:2]
+            self.assertEqual((full['id'], full['tags'], full['tags_blocked']), (1, [], True))
+            self.assertEqual((other['tags'], other['tags_blocked']), (['review:print'], False))
+            self.assertEqual([i for s in result['scripts'] for i in s['entry_ids']], list(range(2, 502)))
+        frames = json.dumps(rows[:2]).encode()
+        self.assertEqual([h['tags_blocked'] for h in rules.preview(PACK, frames)['hits']], [True, False])
+
+    def test_nan_is_a_missing_measurement(self):
+        nan = float('nan')
+        spec = rules.parse_rules(document(rules=[dict(label='any', when=[['ext', 'eq', 'raf']], tags=['x'])]))
+        for op in rules.OPS:
+            check = dict(order='rating', rules=[dict(label='a', when=[['rating', op, 1]])])
+            self.assertEqual(rules.plan(check, [dict(id=1, rating=nan)])['count'], 0)
+        rows = [dict(id=i, ext='raf', rating=r) for i, r in enumerate((3, nan, 5, None, 4), 1)]
+        hits = rules.plan(spec, rows)['hits']
+        self.assertEqual([(h['id'], h['sort']) for h in hits], [(3, 5), (5, 4), (1, 3), (2, None), (4, None)])
 
     def test_equivalent_actions_merge_and_batches_stay_independent(self):
         spec = rules.parse_rules(document(rules=[
@@ -80,9 +96,10 @@ class RuleTests(unittest.TestCase):
 
     def test_validate_existing_tags_even_on_protected_matches(self):
         spec = rules.parse_rules(PACK)
-        for tags in (['bad\0'], ['noise'] * 32):
-            with self.subTest(tags=tags), self.assertRaises(ValueError):
-                rules.plan(spec, [dict(id=1, ext='raf', iso=6400, has_recipe=True, tags=tags)])
+        row = dict(id=1, ext='raf', iso=6400, has_recipe=True)
+        with self.assertRaises(ValueError):
+            rules.plan(spec, [dict(row, tags=['bad\0'])])
+        self.assertTrue(rules.plan(spec, [dict(row, tags=['noise'] * 32)])['hits'][0]['tags_blocked'])
 
     def test_host_chooses_selection_and_operation(self):
         request = rules.preview_request(PACK, [3, 2])

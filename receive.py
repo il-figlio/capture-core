@@ -1,5 +1,6 @@
 """Receive a Portable Copy through a caller-supplied stream on macOS or Linux."""
 from contextlib import contextmanager
+import errno
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,48 @@ else:
 _CHUNK = 1 << 20
 _SHA = r'[a-f0-9]{64}'
 _PART = re.compile(fr'({_SHA})-({_SHA})-([1-9][0-9]{{0,18}})\.part')
+
+# macOS reports ENOTSUP for a hard link on exFAT or FAT. Linux reports EPERM.
+_NO_LINKS = {errno.ENOTSUP, errno.EOPNOTSUPP, errno.EPERM, errno.ENOSYS}
+
+
+def _move_new(source, destination, *, source_dir=None, destination_dir=None):
+    """Give a finished, synced file a new name. Never replace an existing destination."""
+    try:
+        if source_dir is None:
+            os.link(source, destination)
+        else:
+            os.link(source, destination, src_dir_fd=source_dir, dst_dir_fd=destination_dir, follow_symlinks=False)
+    except OSError as exc:
+        if exc.errno not in _NO_LINKS:
+            raise
+    else:
+        os.unlink(source, dir_fd=source_dir)
+        return
+
+    # exFAT also lacks an exclusive rename. Reserve the name with an empty file,
+    # then move the finished file over that reservation only. A crash in between
+    # leaves an empty file, never part of a copy.
+    held = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=destination_dir)
+
+    def reserved():
+        try:
+            info = os.stat(destination, dir_fd=destination_dir, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        return info.st_size == 0 and os.path.samestat(info, os.fstat(held))
+
+    try:
+        if not reserved():
+            raise FileExistsError(errno.EEXIST, 'Another program wrote the destination', str(destination))
+        try:
+            os.rename(source, destination, src_dir_fd=source_dir, dst_dir_fd=destination_dir)
+        except BaseException:
+            if reserved():
+                os.unlink(destination, dir_fd=destination_dir)
+            raise
+    finally:
+        os.close(held)
 
 
 def _headers(response, manifest, offset, etag, total):
@@ -100,7 +143,8 @@ def _payload(stage, name, create=False, existing=None):
 def _partial(stage, manifest, existing):
     # A single filename binds length, ETag and expected manifest. No sidecar
     # can get ahead of the actual bytes written during a crash.
-    names = os.listdir(stage)
+    # macOS keeps extended attributes in ._ companions on exFAT.
+    names = [name for name in os.listdir(stage) if not name.startswith('._')]
     if not names:
         if existing:
             raise FileExistsError('Destination already exists')
@@ -138,7 +182,9 @@ def receive_portable(destination, expected_manifest_sha256, fetch, *, expected_b
     and the quoted ETag as If-Range. No network or credentials are handled here.
     Returns a verification report with bytes, etag and resumed_from. A transport
     error leaves the private partial for another call. A bad complete copy is
-    rejected and discarded. Use an existing writable, trusted local directory.
+    rejected and discarded. A verified copy with a different book ID is kept,
+    so a corrected ID can finish without another download. Use an existing
+    writable, trusted local directory.
     """
     destination = Path(destination)
     if os.name != 'posix':
@@ -170,7 +216,7 @@ def receive_portable(destination, expected_manifest_sha256, fetch, *, expected_b
                 os.fsync(stream.fileno())
             before = os.fstat(stream.fileno())
             reader = _DownloadReader(stream)
-            report = verify_portable_copy(reader, expected_manifest_sha256=manifest, expected_book_id=expected_book_id)
+            report = verify_portable_copy(reader, expected_manifest_sha256=manifest)
             if reader.error:
                 raise reader.error
             reader.advance(total)
@@ -183,11 +229,13 @@ def receive_portable(destination, expected_manifest_sha256, fetch, *, expected_b
             if not report['ok']:
                 os.unlink(name, dir_fd=stage)
                 raise ValueError('Portable Copy failed verification against the expected receipt')
-            # Atomic no-replace publication, including if a competing writer won
-            # during verification. Filesystems without hard links fail closed.
+            if expected_book_id is not None and report['book_id'] != expected_book_id:
+                raise ValueError('Book ID does not match. The verified download was kept for a corrected retry.')
+            # No-replace publication, including if a competing writer won during verification.
             if not os.path.samestat(os.fstat(stream.fileno()), os.stat(name, dir_fd=stage, follow_symlinks=False)):
                 raise ValueError('Partial file was replaced')
-            if not existing:
-                os.link(name, destination.name, src_dir_fd=stage, dst_dir_fd=parent, follow_symlinks=False)
-            os.unlink(name, dir_fd=stage)
+            if existing:
+                os.unlink(name, dir_fd=stage)
+            else:
+                _move_new(name, destination.name, source_dir=stage, destination_dir=parent)
         return dict(report, bytes=total, etag=etag, resumed_from=offset)

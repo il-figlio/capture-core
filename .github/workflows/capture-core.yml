@@ -8,11 +8,15 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Install the pinned Rust version
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
       - name: Check library, schema and examples offline
         run: |
           if [ -f capture_core/check.sh ]; then cd capture_core; fi
@@ -25,9 +29,39 @@ jobs:
           python -m pip install --no-deps .
           python -I -m capture_core.sdk examples/soft-light.json --entries 1 2
           python -I -m capture_core.registry
+          cd "$RUNNER_TEMP"
+          ! head -c 1024 /dev/zero | python -I -m capture_core.pixels measure 16 16 2> worker.txt
+          tr -s ' \n' ' ' < worker.txt | grep 'worker not installed'
+          installed=$(python -I -c 'import capture_core; print(capture_core.__path__[0])')
+          cp "$installed/examples/soft-light.json" "$installed/examples/trial.json"
+          ! python -I -m capture_core.registry --register "$installed/examples/trial.json" --name Trial
+          cmp "$installed/registry.json" "$GITHUB_WORKSPACE/registry.json"
       - name: Build Apple slices and run Swift integration tests
         if: runner.os == 'macOS'
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
           apple/build-xcframework.sh
           swift test --scratch-path target/swift
+  minimum:
+    name: minimum versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTUP_TOOLCHAIN: 1.89.0
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.9'
+      - name: Test Rust 1.89 and Python 3.9
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          cargo test --offline --locked
+          cargo build --offline --locked --bin capture-pixels
+          cargo build --offline --locked --manifest-path apple/bridge/Cargo.toml --target-dir target/bridge
+          python3 --version
+          python3 -B schema.py --check
+          python3 -B -m unittest discover -s tests -v
+          python3 -B package_runtime.py

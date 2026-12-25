@@ -17,4 +17,18 @@ The supported subset includes integer [XMP ratings and labels](https://developer
 | exposure, contrast, highlights, shadows, whites, blacks, clarity | Exposure2012, Contrast2012, Highlights2012, Shadows2012, Whites2012, Blacks2012, Clarity2012 |
 | saturation, vibrance, dehaze, texture | Saturation, Vibrance, Dehaze, Texture |
 
-Accepts an unnamed RDF subject, attributes or simple elements, and up to 256 KiB. Unknown read properties are ignored. Duplicate mapped properties, custom entities and values outside the control bounds fail validation. Always save a new file. This is a subset converter and cannot preserve unknown metadata. Tone curves, color profiles, proprietary masks and white balance are outside this contract. Identical slider values may look different between engines.
+## Read sidecars from other editors
+
+By default one invalid field rejects the whole document. Use `lenient=True` to keep the valid fields when another editor exceeds these limits.
+
+```python
+result = xmp.decode(data, lenient=True)
+for item in result["skipped"]:
+    print(item["property"], item["reason"])
+```
+
+`skipped` is always present in this mode and has one row per omitted value. Only the first 32 valid keywords are kept. Malformed XML, custom entities and named subjects still raise `ValueError`. Do not write a partial result back as a replacement, because the skipped values would be lost.
+
+## Limits
+
+Accepts an unnamed RDF subject, attributes or simple elements, and up to 256 KiB. Unknown read properties are ignored. Duplicate mapped properties, custom entities and values outside the control bounds fail validation unless reading is lenient. Always save a new file. This is a subset converter and cannot preserve unknown metadata. Tone curves, color profiles, proprietary masks and white balance are outside this contract. Identical slider values may look different between engines.

@@ -22,6 +22,7 @@ OPS = ('eq', 'gte', 'lte')
 MAX_BYTES = 64 * 1024
 MAX_ROWS_BYTES = 4 * 1024 * 1024
 BATCH_SIZE = 500
+MAX_TAGS = 32
 _TAG = re.compile(r'[^\x00-\x1f\x7f]{1,64}')
 
 
@@ -65,8 +66,8 @@ def preview_request(data: bytes, entry_ids):
     return dict(script_id='rule_plan', dry_run=True, entry_ids=list(entry_ids), params=parse_rules(data))
 
 
-def _tags(values):
-    _check(isinstance(values, list) and len(values) <= 32, 'expected up to 32 tags')
+def _tags(values, limit=MAX_TAGS):
+    _check(isinstance(values, list) and (limit is None or len(values) <= limit), f'expected up to {MAX_TAGS} tags')
     result = []
     for value in values:
         _check(isinstance(value, str) and _TAG.fullmatch(value.strip()), 'expected 1..64 printable characters')
@@ -110,9 +111,15 @@ def validate(spec):
             _check(_number(value) and low <= value <= high, f'{key} must be between {low} and {high}')
 
 
+def _known(row, key):
+    # NaN is a missing measurement. Every comparison with it is false.
+    value = row.get(key)
+    return None if value != value else value
+
+
 def matches(row, conditions):
     for key, op, goal in conditions:
-        value = row.get(key)
+        value = _known(row, key)
         if value is None or (op == 'eq' and value != goal) or (op == 'gte' and value < goal) or (op == 'lte' and value > goal):
             return False
     return True
@@ -159,14 +166,16 @@ def plan(spec, rows):
         else:
             continue
         current = row.get('tags', [])
-        # Rule tags have already passed _tags. Validate the row and the
-        # original combined count, including any duplicate tags in the input.
-        _tags(current)
+        # Rule tags have already passed _tags. Validate the row and count its
+        # original tags, including duplicates. A full frame keeps its own tags
+        # and gets no proposal. The other frames are unaffected.
+        _tags(current, None)
         tags = [t for t in rule_tags if t not in current]
-        _check(len(current) + len(tags) <= 32, 'expected up to 32 tags')
+        tags_blocked = bool(tags) and len(current) + len(tags) > MAX_TAGS
         edit = rule.get('edit', {})
         protected = row.get('has_recipe', False) or row.get('flag') == 'reject'
-        hits.append(dict(id=eid, label=rule['label'], sort=row.get(key), tags=tags,
+        hits.append(dict(id=eid, label=rule['label'], sort=_known(row, key),
+                         tags=[] if tags_blocked else tags, tags_blocked=tags_blocked,
                          edit={} if protected else dict(edit), edit_blocked=bool(protected and edit),
                          evidence={k: row[k] for k, _, _ in rule['when']}))
     hits.sort(key=lambda h: h['id'])
@@ -188,7 +197,7 @@ def preview(data: bytes, frames: bytes):
             _check(row[key] is None or isinstance(row[key], str), f'expected text {key}')
         _check(type(row.get('has_recipe', False)) is bool, 'expected boolean has_recipe')
         if 'tags' in row:
-            row['tags'] = _tags(row['tags'])
+            row['tags'] = _tags(row['tags'], None)
     return plan(spec, rows)
 
 

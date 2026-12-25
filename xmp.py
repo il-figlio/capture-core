@@ -25,7 +25,7 @@ def _key(name):
 
 
 def _text(value):
-    if not isinstance(value, str) or not re.fullmatch(r'[^\x00-\x1f\x7f\ufffe\uffff]{1,64}', value.strip()):
+    if not isinstance(value, str) or not re.fullmatch(r'[^\x00-\x1f\x7f\ufffe\uffff\ud800-\udfff]{1,64}', value.strip()):
         raise ValueError('Expected 1 to 64 printable characters')
     return value.strip()
 
@@ -70,7 +70,35 @@ def encode(*, rating=None, label=None, tags=None, params=None):
     return ET.tostring(root, encoding='utf-8', xml_declaration=True)
 
 
-def decode(data):
+def _bag(desc, lenient):
+    """Return keywords and the reasons any were left out. Strict callers raise on the first problem."""
+    bags = desc.findall('dc:subject/rdf:Bag', NS)
+    if len(bags) != 1:
+        raise ValueError('Expected one keyword bag')
+    values = [e.text for e in bags[0].findall('rdf:li', NS)]
+    if not lenient:
+        return _keywords(values), []
+    kept, reasons = [], []
+    for value in values:
+        try:
+            value = _text(value)
+        except ValueError as exc:
+            reasons.append(str(exc))
+            continue
+        if value not in kept:
+            if len(kept) == 32:
+                reasons.append('Expected at most 32 keywords')
+            else:
+                kept.append(value)
+    return kept, reasons
+
+
+def decode(data, *, lenient=False):
+    """Return supported fields. Any invalid one rejects the document by default.
+
+    With lenient=True, keep the valid fields and add a skipped list of property
+    and reason pairs, with one row per omitted value. Malformed documents still fail.
+    """
     if len(data) > MAX_BYTES:
         raise ValueError('XMP exceeds 256 KiB')
     text = data.decode('utf-8-sig')
@@ -83,37 +111,47 @@ def decode(data):
     rdf = root if root.tag == _key('rdf:RDF') else root.find('rdf:RDF', NS)
     if rdf is None:
         raise ValueError('Missing RDF metadata')
-    fields, edits = {}, {}
-    sliders = {_key('crs:' + field): name for name, field in CONTROLS.items()}
+    names = {_key(name): name for name in ('xmp:Rating', 'xmp:Label', 'dc:subject')}
+    names.update({_key('crs:' + field): 'crs:' + field for field in CONTROLS.values()})
+    sliders = {'crs:' + field: name for name, field in CONTROLS.items()}
+    seen, fields, edits, skipped = set(), {}, {}, []
+
+    def read(desc, name, value):
+        if name in seen:
+            raise ValueError('Repeated XMP property')
+        seen.add(name)
+        if name in sliders:
+            edits[sliders[name]] = _amount(sliders[name], float(value))
+        elif name == 'dc:subject':
+            tags, reasons = _bag(desc, lenient)
+            skipped.extend(dict(property=name, reason=reason) for reason in reasons)
+            if tags or not reasons:
+                fields['tags'] = tags
+        elif name == 'xmp:Rating':
+            rating = float(value)
+            if not rating.is_integer():
+                raise ValueError('Fractional or invalid rating')
+            fields['rating'] = _rating(int(rating))
+        elif value:
+            fields['label'] = _text(value)
+
     for desc in rdf.findall('rdf:Description', NS):
         if desc.get(_key('rdf:about'), ''):
             raise ValueError('Expected a single unnamed XMP subject')
         for key, value in list(desc.items()) + [(e.tag, e.text or '') for e in desc]:
-            if key not in sliders and key not in (_key('xmp:Rating'), _key('xmp:Label'), _key('dc:subject')):
+            if key not in names:
                 continue
-            if key in fields:
-                raise ValueError('Repeated XMP property')
-            if key in sliders:
-                name = sliders[key]
-                edits[name] = _amount(name, float(value))
-            elif key == _key('dc:subject'):
-                bags = desc.findall('dc:subject/rdf:Bag', NS)
-                if len(bags) != 1:
-                    raise ValueError('Expected one keyword bag')
-                value = _keywords([e.text for e in bags[0].findall('rdf:li', NS)])
-            fields[key] = value
-    result = {}
-    if _key('xmp:Rating') in fields:
-        rating = float(fields[_key('xmp:Rating')])
-        if not rating.is_integer():
-            raise ValueError('Fractional or invalid rating')
-        result['rating'] = _rating(int(rating))
-    if fields.get(_key('xmp:Label')):
-        result['label'] = _text(fields[_key('xmp:Label')])
-    if _key('dc:subject') in fields:
-        result['tags'] = fields[_key('dc:subject')]
+            try:
+                read(desc, names[key], value)
+            except ValueError as exc:
+                if not lenient:
+                    raise
+                skipped.append(dict(property=names[key], reason=str(exc)))
+    result = {name: fields[name] for name in ('rating', 'label', 'tags') if name in fields}
     if edits:
         result['params'] = edits
-    if not result:
+    if not result and not skipped:
         raise ValueError('No supported XMP fields')
+    if lenient:
+        result['skipped'] = skipped
     return result

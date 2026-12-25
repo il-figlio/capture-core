@@ -5,7 +5,9 @@ executing code from it. Neither a signature nor a version compatibility promise.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
+import marshal
 import os
 from pathlib import Path
 import re
@@ -33,6 +35,21 @@ def shared_digest(sums):
     if not (set(SHARED) | {'registry.json', 'preset-v1.schema.json', 'rules-v1.schema.json'}) <= common.keys():
         raise ValueError('incomplete shared Core modules or schemas')
     return digest(''.join(f'{common[name]}  {name}\n' for name in sorted(common)).encode())
+
+
+def _check_bytecode(path, root, sums):
+    """Accept a cache only if this interpreter compiles the same code from the listed source."""
+    match = re.fullmatch(r'(.+)\.' + re.escape(sys.implementation.cache_tag or '') + r'(?:\.opt-([12]))?\.pyc', path.name)
+    source = path.parent.parent / f'{match[1]}.py' if match else path
+    try:
+        if not match or source.relative_to(root).as_posix() not in sums:
+            raise ValueError
+        data = path.read_bytes()
+        code = compile(source.read_bytes(), str(source), 'exec', dont_inherit=True, optimize=int(match[2] or 0))
+        if data[:4] != importlib.util.MAGIC_NUMBER or marshal.loads(data[16:]) != code:
+            raise ValueError
+    except (EOFError, SyntaxError, TypeError, ValueError):
+        raise ValueError(f'unverified bytecode: {path.name}. Delete __pycache__ and run Python with -B') from None
 
 
 def verify(root, *, app=False):
@@ -68,10 +85,12 @@ def verify(root, *, app=False):
             raise ValueError(f'unexpected link: {path.name}')
         if path.is_dir() or path == manifest or path.name == '.DS_Store':
             continue
-        if path.parent.name == '__pycache__' and path.suffix == '.pyc':
-            continue
         name = path.relative_to(root).as_posix()
-        if name not in sums:
+        if name in sums:
+            continue
+        if path.parent.name == '__pycache__' and path.suffix == '.pyc':
+            _check_bytecode(path, root, sums)
+        else:
             raise ValueError(f'unlisted file: {name}')
 
     shared = {key.removeprefix('capture_core/'): val for key, val in sums.items() if key.startswith('capture_core/')} if app else sums

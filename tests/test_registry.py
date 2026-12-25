@@ -46,6 +46,38 @@ class Registry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.object(Path, 'cwd', return_value=Path(temp)):
             self.assertEqual(registry.install('silver-mono'), Path(temp) / 'silver-mono.json')
 
+    def test_interrupted_install_can_be_retried(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.object(os, 'fsync', side_effect=OSError('full')), self.assertRaises(OSError):
+                registry.install('silver-mono', temp)
+            self.assertEqual(os.listdir(temp), [])
+            self.assertTrue(registry.install('silver-mono', temp).is_file())
+
+    def test_pip_install_is_not_a_source_checkout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            site = Path(temp).resolve() / 'site-packages'
+            core = site / 'capture_core'
+            examples = core / 'examples'
+            examples.mkdir(parents=True)
+            (site / 'capture_core-0.1.1.dist-info').mkdir()
+            index = core / 'registry.json'
+            index.write_bytes(registry.INDEX.read_bytes())
+            for row in registry.catalog():
+                if row['kind'] == 'preset':
+                    (examples / f"{row['id']}.json").write_bytes(registry.read_item(row))
+            rows = [row for row in registry.catalog() if row['kind'] == 'preset']
+            index.write_text(json.dumps(rows))
+            before = index.read_bytes()
+            (examples / 'trial.json').write_bytes((examples / 'soft-light.json').read_bytes())
+            with patch.multiple(registry, ROOT=core, INDEX=index), \
+                    patch.object(registry, '_user_directory', return_value=site.parent / 'data'):
+                with self.assertRaisesRegex(ValueError, 'source checkout'):
+                    registry.register(examples / 'trial.json', 'Trial')
+                self.assertEqual(index.read_bytes(), before)
+                self.assertEqual(registry.install('silver-mono'), site.parent / 'data/silver-mono.json')
+                with self.assertRaisesRegex(ValueError, 'outside'):
+                    registry.install('silver-mono', core)
+
     def test_user_destinations(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(Path, 'home', return_value=Path(temp)):
             home = Path(temp)

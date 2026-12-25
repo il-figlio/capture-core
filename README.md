@@ -16,6 +16,27 @@ Capture Core is a small toolkit for photo analysis, rendering and automation. Th
 
 Licensed under [Apache-2.0](LICENSE). This standalone toolkit does not include the Capture Once app or require access to a photo library.
 
+## Install
+
+**Python 3.9+.** The wheel holds the SDK and its examples. It has no Rust worker, so `pixels.render`, `pixels.measure` and `pixels.apply_cube` need one built from source.
+
+```sh
+python3 -m pip install https://github.com/il-figlio/capture-core/releases/download/v0.1.1/capture_core-0.1.1-py3-none-any.whl
+python3 -m capture_core.registry
+cargo build --release --locked --offline --bin capture-pixels
+```
+
+Run the last command in a checkout. Then pass `binary="target/release/capture-pixels"` in Python or `--binary` on the command line.
+
+**Swift 5.9+.** Add `https://github.com/il-figlio/capture-core.git` at exact version `0.1.1` in Xcode or `Package.swift`, then link the `CaptureCore` product. It supports macOS 11+, iOS 13+ devices and arm64 simulators.
+
+```swift
+import CaptureCore
+
+var rgba: [UInt8] = [128, 0, 255, 37]
+try CaptureCore.renderRGBA(&rgba, exposure: 1, contrast: 0, saturation: 0)
+```
+
 ## Your first preset
 
 Copy [Soft Light](examples/soft-light.json), change one value and preview the request with Python 3.9+.
@@ -79,6 +100,16 @@ let mono = Preset::new([("saturation", -100.0)]).unwrap();
 Cpu.render_rgba(&mut rgba, &mono).unwrap();
 assert_eq!(rgba, [127, 127, 127, 255]);
 ```
+
+A valid preset can hold controls that a renderer does not support. Those renders fail and leave the pixels unchanged. Of the bundled presets, only Silver Mono renders here. Soft Light and Amber Hour use vibrance and need a host renderer.
+
+| Preset controls | Rust `Cpu`, `capture-pixels`, `pixels.py` | Swift `CaptureCore` |
+| --- | --- | --- |
+| exposure, contrast, saturation | Yes | Yes |
+| highlights, shadows, whites, blacks, dehaze | Yes | No |
+| vibrance, clarity, texture, sharpen, grain, vignette | No | No |
+| temperature, tint, rotation, profile_amount | No | No |
+| 3D LUT with strength (not a preset control) | Yes | No |
 
 Use this implementation for portable experiments. It does not support raw file decoding, ICC profile conversion, spatial filters or parity with a particular GPU pipeline.
 

@@ -1,4 +1,7 @@
+import os
 from pathlib import Path
+import py_compile
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -54,6 +57,33 @@ class ReleaseChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing'):
             distribution.verify(self.root)
 
+    def test_bytecode_must_match_the_listed_source(self):
+        self.data['sdk.py'] = b'VALUE = 1\n\n\ndef f(x=(1, "a")):\n    return [x for _ in range(2)]\n'
+        self.install(self.root, self.data)
+        source = self.root / 'sdk.py'
+        # Name the caches directly because Apple's Python stores its own elsewhere.
+        for level, suffix in enumerate(('', '.opt-1', '.opt-2')):
+            cache = self.root / f'__pycache__/sdk.{sys.implementation.cache_tag}{suffix}.pyc'
+            py_compile.compile(source, cfile=cache, optimize=level)
+            distribution.verify(self.root)
+        original = cache.read_bytes()
+        planted = self.root.parent / (self.root.name + '-planted.py')
+        self.addCleanup(planted.unlink)
+        planted.write_bytes(self.data['sdk.py'].replace(b'1', b'2', 1))
+        py_compile.compile(planted, cfile=cache, dfile=str(source), optimize=2)
+        other = cache.read_bytes()
+        for data in (original[:16] + other[16:], original[:20], b'', b'\0' * 16 + original[16:]):
+            cache.write_bytes(data)
+            with self.subTest(size=len(data)), self.assertRaisesRegex(ValueError, 'unverified bytecode'):
+                distribution.verify(self.root)
+        cache.unlink()
+        for name in ('sdk.cpython-10.pyc', f'extra.{sys.implementation.cache_tag}.pyc'):
+            stray = cache.with_name(name)
+            stray.write_bytes(original)
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'unverified bytecode'):
+                distribution.verify(self.root)
+            stray.unlink()
+
     def test_unlisted_files_and_links(self):
         path = self.root / 'extra.py'
         path.write_text('unexpected')
@@ -100,6 +130,25 @@ class ReleaseChecks(unittest.TestCase):
                 self.assertEqual(result.stdout, b'')
                 self.assertNotIn(b'Traceback', result.stderr)
                 self.assertIn(b'--app' if option else b'self-test failed', result.stderr)
+
+    def test_runtime_includes_license_and_documented_modules(self):
+        from package_runtime import MODULES
+        self.assertLessEqual({'LICENSE', 'XMP.md', *distribution.SHARED}, set(MODULES))
+
+    def test_checkout_tools_explain_a_pip_install(self):
+        site = self.root / 'site'
+        source = Path(distribution.__file__).parent
+        shutil.copytree(source, site / 'capture_core', ignore=lambda folder, names: [
+            name for name in names if Path(folder) == source and not name.endswith(('.py', '.json'))])
+        for module, args, message in [('package_runtime', [], b'source checkout'), ('schema', ['--check'], b'source checkout'),
+                                      ('pixels', ['measure', '16', '16'], b'worker not installed')]:
+            with self.subTest(module=module):
+                env = {k: v for k, v in os.environ.items() if k != 'CARGO_TARGET_DIR'}
+                result = subprocess.run([sys.executable, '-B', '-m', 'capture_core.' + module, *args], cwd=site,
+                                        env=env, input=bytes(1024), capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn(b'Traceback', result.stderr)
+                self.assertIn(message, b' '.join(result.stderr.split()))
 
     def test_malformed_manifest(self):
         path = self.root / 'SHA256SUMS'

@@ -249,7 +249,7 @@ def restore_notes(refreshed, draft):
 
 
 def resume(rows, draft):
-    """Refresh every fact from the supplied collection, retaining only eligible saved selections."""
+    """Refresh every fact from the supplied collection, rejecting the draft if any saved selection is no longer eligible."""
     return restore_notes(plan(rows, **resume_options(draft)), draft)
 
 

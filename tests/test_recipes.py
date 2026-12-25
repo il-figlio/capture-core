@@ -1,3 +1,4 @@
+import errno
 import hashlib
 import json
 from pathlib import Path
@@ -164,4 +165,11 @@ class RecipeCommands(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             recipes._publish(self.path, b'payload')
         self.assertTrue(self.path.is_symlink())
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+        self.path.unlink()
+        with patch.object(recipes.os, 'link', side_effect=OSError(errno.ENOTSUP, 'exFAT')):
+            recipes._publish(self.path, b'payload')
+            with self.assertRaises(FileExistsError):
+                recipes._publish(self.path, b'other')
+        self.assertEqual(self.path.read_bytes(), b'payload')
         self.assertEqual(list(self.root.iterdir()), [self.path])

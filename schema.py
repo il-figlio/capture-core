@@ -32,6 +32,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
+    if not (ROOT / 'Cargo.toml').is_file():
+        parser.error('generate the schema in a source checkout')
     path = ROOT / 'preset-v1.schema.json'
     data = json.dumps(generate(), indent=2) + '\n'
     if args.check:

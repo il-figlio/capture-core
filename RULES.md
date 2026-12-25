@@ -98,11 +98,11 @@ A standalone plan can check IDs and logged facts only. Only the originating app 
 }
 ```
 
-Use the [rules schema](rules-v1.schema.json) for fields and the [preset schema](preset-v1.schema.json) for edit ranges. The example above needs precomputed `highlight_clip` and `flag` values. Missing values fail their condition. The SDK only compares supplied fields, including any precomputed quality or personal score. It never computes these measurements.
+Use the [rules schema](rules-v1.schema.json) for fields and the [preset schema](preset-v1.schema.json) for edit ranges. The example above needs precomputed `highlight_clip` and `flag` values. Missing and NaN values fail their condition. The SDK only compares supplied fields, including any precomputed quality or personal score. It never computes these measurements.
 
 - Supply 1–32 rules with distinct, trimmed labels and 1–12 conditions per rule. All conditions in a rule must match. The first matching rule wins. Unmatched frames produce no suggestion.
 - Compare numbers using `eq`, `gte` or `lte`. Text supports exact, case-sensitive `eq` only. Prefix the order field with `-` for descending order. Missing sort keys always come last. Ties use ascending frame ID.
-- Labels group the preview. Only explicit tags produce tag proposals. Keep each label and tag to 1–64 printable characters and the total at most 32 tags per frame. Existing tags are preserved. Rejected frames and existing recipes block edit suggestions.
+- Labels group the preview. Only explicit tags produce tag proposals. Keep each label and tag to 1–64 printable characters and the total at most 32 tags per frame. Existing tags are preserved. A frame that would exceed the limit gets no tag proposal and has `tags_blocked` set to true. Other frames are unaffected. Rejected frames and existing recipes block edit suggestions.
 - Use UTF-8 with unique keys. Rule files are limited to 64 KiB. The fixture CLI accepts 1–500 records in a JSON array up to 4 MiB. Each frame has a unique positive signed 64-bit integer `id`. Other allowed fields are the schema's comparison fields, `tags` and a boolean `has_recipe`. Use synthetic metadata only.
 
 ## Preview in a compatible host

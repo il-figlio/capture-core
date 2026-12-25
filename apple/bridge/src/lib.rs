@@ -14,7 +14,7 @@ pub unsafe extern "C" fn capture_core_render_rgba(
     contrast: f64,
     saturation: f64,
 ) -> i32 {
-    if pixels.is_null() || len > isize::MAX as usize || len == 0 || len % 4 != 0 {
+    if pixels.is_null() || len > isize::MAX as usize || len == 0 || !len.is_multiple_of(4) {
         return 1;
     }
     let Ok(preset) = Preset::new([

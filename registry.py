@@ -14,10 +14,12 @@ if __name__ == '__main__' and not __package__:
     sys.path.append(str(Path(__file__).resolve().parent))
 
 if __package__:
+    from .recipes import _publish
     from .sdk import parse_preset, _unique
     from .rules import parse_rules
     from .transform import parse_steps
 else:
+    from recipes import _publish
     from sdk import parse_preset, _unique
     from rules import parse_rules
     from transform import parse_steps
@@ -134,11 +136,13 @@ def _lookup(key, kind=None):
 
 
 def _inside_package(directory):
-    """Recognize a standalone runtime or an app with an embedded Core, including aliases."""
+    """Recognize a standalone runtime, a pip install or an app with an embedded Core, including aliases."""
     directory = directory.resolve()
     for root in (directory, *directory.parents):
         # A signed app also seals resources outside either runtime's manifest.
         if root.suffix.lower() == '.app' and (root / 'Contents').is_dir():
+            return True
+        if root.name == 'capture_core' and any(root.parent.glob('capture_core-*.dist-info')):
             return True
         if (root / 'SHA256SUMS').is_file() and (
                 (root / 'registry.json').is_file() or (root / 'studio_d/__main__.py').is_file()):
@@ -168,8 +172,7 @@ def install(key, directory=None):
     if use_default:
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     destination = directory / (row['id'] + '.json')
-    with destination.open('xb') as f:
-        f.write(data)
+    _publish(destination, data)
     return destination
 
 

@@ -13,7 +13,7 @@ Start with one small change that can be tested on synthetic inputs. Run `sh chec
 ## Send a change
 
 1. Explain the user-visible behavior in an issue. For a new control or change to a unit, include the old and proposed JSON.
-2. Use a short-lived branch and add a small reproducible test. Python contributors can run `python3 -B -m unittest discover -s tests`. Rust contributors can run `cargo test --locked --offline`. CI runs `sh check.sh` for both.
+2. Use a short-lived branch and add a small reproducible test. Python contributors can run `python3 -B -m unittest discover -s tests`. Rust contributors can run `cargo test --locked --offline`. CI runs `sh check.sh` for both with the Rust version pinned in the workflow, and tests the declared minimum Rust and Python versions.
 3. Use original, synthetic examples. Leave out photographs, EXIF records, catalog paths, training votes and model artifacts.
 4. In the pull request, include the command you ran, the result and any compatibility or dependency impact. A maintainer reviews the behavior, tests and schema diff.
 

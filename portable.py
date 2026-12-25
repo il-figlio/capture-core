@@ -20,6 +20,11 @@ MANIFEST = 'manifest.sha256'
 _ASSET = re.compile(r'assets/[0-9]+(?:-[0-9]+)?\.(?:jpg|tif)')
 _SHA = re.compile(r'[0-9a-f]{64}')
 _BOOK = re.compile(r'bk_[0-9a-f]{16}')
+_WEB_URL = re.compile(r'\bhttps?://[^\s<>"\']+', re.I)
+# Match rooted paths only, so shutter speeds, "public/private/shared" and similar text stay valid.
+_LOCAL_PATH = re.compile(
+    r'^/Volumes|/Volumes/|(?<![\w.~-])/(?:Users|home|private)/|(?<![\w/])~/\S|\b(?i:file):[/\\]'
+    r'|(?<!\w)[A-Za-z]:[\\/]\S|(?<!\\)\\\\[\w.-]+\\\w')
 _CHUNK = 1 << 20
 _MAX_JSON = 16 << 20
 _MAX_MANIFEST = 1 << 20
@@ -109,15 +114,16 @@ def _unique_object(pairs):
 
 def _check_values(value):
     if isinstance(value, dict):
-        for child in value.values():
+        for key, child in value.items():
+            _check_values(key)
             _check_values(child)
     elif isinstance(value, list):
         for child in value:
             _check_values(child)
     elif isinstance(value, float) and not math.isfinite(value):
         raise ValueError('Expected finite numbers in book.json')
-    elif isinstance(value, str) and ('/Volumes/' in value or value.startswith(('/Users/', '/private/', '/Volumes'))):
-        raise ValueError('Portable Copy must not reference absolute or /Volumes paths')
+    elif isinstance(value, str) and _LOCAL_PATH.search(_WEB_URL.sub('', value)):
+        raise ValueError('Portable Copy must not reference local file paths')
 
 
 def _document(data, listed, expected_book_id):

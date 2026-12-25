@@ -3,6 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 cargo fmt --all -- --check
 cargo clippy --offline --locked --all-targets -- -D warnings
+cargo fmt --manifest-path apple/bridge/Cargo.toml -- --check
+cargo clippy --manifest-path apple/bridge/Cargo.toml --target-dir "${CARGO_TARGET_DIR:-target}/bridge" --offline --locked --all-targets -- -D warnings
 cargo test --offline --locked
 cargo test --release --offline --locked
 cargo build --offline --locked --bin capture-pixels

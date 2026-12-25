@@ -9,7 +9,7 @@ python3 -B registry.py --install silver-mono
 
 The command prints the copied file's path. Use that path with `python3 -B sdk.py "PATH"`. The same behavior is available through `registry.install("silver-mono")`.
 
-- Packaged Core and the Core embedded in Capture Once use `~/Library/Application Support/Capture Core/Extensions` on macOS. Linux uses `$XDG_DATA_HOME/capture-core/extensions`, falling back to `~/.local/share/capture-core/extensions` when the variable is unset or relative.
+- Packaged Core, a pip install and the Core embedded in Capture Once use `~/Library/Application Support/Capture Core/Extensions` on macOS. Linux uses `$XDG_DATA_HOME/capture-core/extensions`, falling back to `~/.local/share/capture-core/extensions` when the variable is unset or relative.
 - Source checkouts use the current directory by default. To choose a different existing directory, add `--directory "/path/to/folder"`. Keep your copies and edits outside installed packages. The entire Mac application bundle is protected, including folders outside the runtime directories. Use a source checkout for registration.
 
 Installation checks the SHA-256 from [the index](registry.json) and refuses to overwrite an existing file. The catalog includes presets, rules, transforms, numerical models and synthetic datasets. The digest detects changes relative to that index. Trust the source of the checkout separately. There is no remote marketplace or automatic update service.

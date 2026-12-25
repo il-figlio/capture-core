@@ -153,8 +153,6 @@ class Receive(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_transfer(Response(self.data, '0' * 64), '0' * 64)
         with self.assertRaises(ValueError):
-            self.run_transfer(Response(self.data, self.digest), book_id='bk_' + '0' * 16)
-        with self.assertRaises(ValueError):
             self.run_transfer(Response(b'not a zip', self.digest))
         part = self.interrupt()
         part.write_bytes(b'?' * 8193)
@@ -163,6 +161,70 @@ class Receive(unittest.TestCase):
         self.assertFalse(self.dest.exists())
         self.assertFalse(part.exists())
         self.assertTrue(self.run_transfer(Response(self.data, self.digest))['ok'])
+
+    def test_wrong_book_id_keeps_verified_download(self):
+        for response in (Response(self.data, self.digest), None):
+            with self.assertRaisesRegex(ValueError, 'Book ID'):
+                self.run_transfer(response, book_id='bk_' + '0' * 16)
+            self.assertFalse(self.dest.exists())
+        self.assertEqual(self.run_transfer(None)['resumed_from'], len(self.data))
+        self.assertEqual(self.calls, [(0, None)])
+        self.assertEqual(self.dest.read_bytes(), self.data)
+
+    def test_publishes_without_hard_links(self):
+        for code in (errno.ENOTSUP, errno.EPERM):
+            with self.subTest(code=code), patch.object(os, 'link', side_effect=OSError(code, 'no links')):
+                self.assertTrue(self.run_transfer(Response(self.data, self.digest))['ok'])
+                self.assertEqual(self.dest.read_bytes(), self.data)
+                self.assertEqual(list(self.dest.parent.iterdir()), [self.dest])
+                with self.assertRaises(FileExistsError):
+                    self.run_transfer(None)
+                self.dest.unlink()
+
+    def test_no_hard_links_never_replaces_or_leaves_a_partial(self):
+        unsupported = OSError(errno.ENOTSUP, 'no links')
+
+        def write_first(*args, **kwargs):
+            self.dest.write_bytes(b'new')
+            raise unsupported
+
+        reserve = os.open
+
+        def write_after_reservation(path, flags, *args, **kwargs):
+            fd = reserve(path, flags, *args, **kwargs)
+            if path == self.dest.name and flags & os.O_EXCL:
+                self.dest.write_bytes(b'new')
+            return fd
+
+        with patch.object(os, 'link', write_first), self.assertRaises(FileExistsError):
+            self.run_transfer(Response(self.data, self.digest))
+        self.assertEqual(self.dest.read_bytes(), b'new')
+        self.dest.unlink()
+        with patch.object(os, 'link', side_effect=unsupported):
+            with patch.object(os, 'open', write_after_reservation), self.assertRaises(FileExistsError):
+                self.run_transfer(None)
+            self.assertEqual(self.dest.read_bytes(), b'new')
+            self.dest.unlink()
+            with patch.object(os, 'rename', side_effect=OSError(errno.EIO, 'failed')), self.assertRaises(OSError):
+                self.run_transfer(None)
+            self.assertFalse(self.dest.exists())
+            self.assertTrue(self.run_transfer(None)['ok'])
+        self.assertEqual(self.calls, [(0, None)])
+        self.assertEqual(self.dest.read_bytes(), self.data)
+
+    def test_ignores_macos_attribute_companions_when_resuming(self):
+        part = self.interrupt()
+        companion = part.with_name('._' + part.name)
+        companion.write_bytes(b'attributes')
+        reads = os.listdir
+
+        def orphan(path):
+            names = reads(path)
+            companion.unlink()  # exFAT removes the companion with its file.
+            return names
+
+        with patch.object(os, 'listdir', orphan):
+            self.assertEqual(self.run_transfer(Response(self.data, self.digest, 8193))['resumed_from'], 8193)
 
     def test_complete_partial_retries_failed_flush_before_publication(self):
         with patch.object(os, 'fsync', side_effect=OSError(errno.ENOSPC, 'full')) as flush:

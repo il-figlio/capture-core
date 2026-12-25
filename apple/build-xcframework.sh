@@ -17,5 +17,7 @@ for path in "$build/$lib" "$build"/aarch64-apple-ios{,-sim}/release/"$lib"; do
 done
 rm -rf "$build/CaptureCoreFFI.xcframework"
 xcodebuild -create-xcframework "${args[@]}" -output "$build/CaptureCoreFFI.xcframework"
+# Any archive of the framework then carries the license.
+cp LICENSE "$build/CaptureCoreFFI.xcframework/LICENSE"
 rm -rf "$output"
 mv "$build/CaptureCoreFFI.xcframework" "$output"

@@ -1,5 +1,6 @@
 """Use Capture Core on one tightly packed raw sRGB frame, with no third-party packages."""
 import argparse
+import errno
 import json
 import os
 from pathlib import Path
@@ -38,7 +39,13 @@ def _call(binary, op, width, height, frame, settings, prefix=b""):
     if len(frame) != expected:
         raise ValueError(f'expected {expected} bytes')
     args = [binary, op, str(width), str(height), *settings]
-    proc = subprocess.run(args, input=prefix + frame if prefix else frame, capture_output=True, timeout=60)
+    try:
+        proc = subprocess.run(args, input=prefix + frame if prefix else frame, capture_output=True, timeout=60)
+    except FileNotFoundError:
+        raise FileNotFoundError(
+            errno.ENOENT, 'Capture Core worker not installed. The Python wheel does not include it. Build it with '
+            'cargo build --release --bin capture-pixels and pass its path as binary= or --binary',
+            str(binary)) from None
     if proc.returncode:
         raise ValueError(proc.stderr.decode(errors='replace').strip())
     return proc.stdout

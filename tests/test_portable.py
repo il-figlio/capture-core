@@ -158,6 +158,30 @@ class Portable(unittest.TestCase):
             self.write(raw)
             self.assertFalse(verify_portable_copy(self.root)['ok'])
 
+    def test_local_paths_in_values_and_keys(self):
+        for text in ['/Volumes/card', '/Volumes', 'on /Volumes/card/a', '/Users/me/a.jpg', 'see /Users/me/a.jpg',
+                     'path=/home/me/a.jpg', '/private/tmp/a', '~/Pictures/a', 'in "~/Pictures"', 'file:///Users/me/a',
+                     'FILE://host/a', 'C:\\Users\\me', 'at d:/Photos/a.jpg', '\\\\nas\\photos',
+                     'https://example.com/a then /Users/me/a', 'editor://open?path=/Users/me/a']:
+            for note in (dict(note=text), {text: 1}, dict(nested=[{'deep': [text]}])):
+                with self.subTest(note=note):
+                    self.doc['pages'][3]['extra'] = note
+                    self.write()
+                    report = verify_portable_copy(self.root)
+                    self.assertFalse(report['ok'])
+                    self.assertIn('local file paths', report['errors'][0])
+
+    def test_ordinary_text_and_web_urls_are_not_paths(self):
+        for text in ['1/250 s at f/2.8', '~1/60', '~ 5/10', 'and/or', 'public/private/shared', 'studio/home/office',
+                     'Home / private / shared', 'Books/volumes/2', 'Ratio 3:2', '10:/30', 'Profile: /none', 'Été :/',
+                     'https://example.com/home/me', 'http://example.com/~me/a', 'https://example.com/Users/me?a=/home/b',
+                     'https://example.com/Volumes/3', 'assets/9.jpg', 'My file: a', 'line\\nbreak', '\\o/']:
+            for note in (dict(note=text), {text: 1}):
+                with self.subTest(note=note):
+                    self.doc['pages'][3]['extra'] = note
+                    self.write()
+                    self.assertEqual(verify_portable_copy(self.root)['errors'], [])
+
     def test_rehashed_nonfinite_page_metadata_is_invalid(self):
         self.doc['pages'][0]['position'] = 'coordinate'
         raw = json.dumps(self.doc).encode()

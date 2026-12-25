@@ -10,12 +10,15 @@ import sys
 import tarfile
 from tempfile import TemporaryDirectory
 
-import distribution
-import macos_sign
-import registry
+if __package__:
+    from . import distribution, macos_sign, registry
+else:
+    import distribution
+    import macos_sign
+    import registry
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ('.agents/skills/capture-core/SKILL.md', '.agents/skills/capture-core/agents/openai.yaml',
+MODULES = ('LICENSE', 'XMP.md', '.agents/skills/capture-core/SKILL.md', '.agents/skills/capture-core/agents/openai.yaml',
            'examples/rules/frames.json', 'RULES.md', 'EXTENSIONS.md', 'PIXELS.md', 'ANALYSIS.md',
            'distribution.py', '__init__.py', 'portable.py', 'receive.py', 'reconcile.py', 'rgb16.py', 'editorial.py', 'look.py', 'originals.py', 'recipes.py',
            'cube.py', 'examples/swap-rb.cube', 'pixels.py', 'sdk.py', 'rules.py', 'registry.py', 'transform.py',
@@ -95,6 +98,8 @@ def main():
     args = parser.parse_args()
     if (args.identity is None) != (args.team_id is None):
         parser.error('supply --identity and --team-id together')
+    if not (ROOT / 'Cargo.toml').is_file():
+        parser.error('build the runtime from a source checkout')
     signing = None
     if args.rehearsal or args.identity is not None:
         if sys.platform != 'darwin':

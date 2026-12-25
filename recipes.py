@@ -13,10 +13,12 @@ if __name__ == '__main__' and not __package__:
 
 if __package__:
     from . import cube, look, originals, sdk
+    from .receive import _move_new
 else:
     import cube
     import look
     import originals
+    from receive import _move_new
     import sdk
 
 
@@ -47,15 +49,15 @@ def _read(path, limit):
 
 
 def _publish(path, data):
-    # The destination appears only after the entire payload has been written.
-    # link refuses existing files, including symbolic links.
+    # The destination gets its contents only after the entire payload has been written.
+    # _move_new refuses existing files, including symbolic links.
     stage = NamedTemporaryFile(dir=path.parent, prefix='.capture-', delete=False)
     try:
         with stage:
             stage.write(data)
             stage.flush()
             os.fsync(stage.fileno())
-        os.link(stage.name, path)
+        _move_new(stage.name, path)
     finally:
         Path(stage.name).unlink(missing_ok=True)
 
