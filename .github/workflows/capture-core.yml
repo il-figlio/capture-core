@@ -44,7 +44,7 @@ jobs:
           swift test --scratch-path target/swift
   minimum:
     name: minimum versions
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # newer images have no Python 3.9
     timeout-minutes: 10
     env:
       RUSTUP_TOOLCHAIN: 1.89.0
