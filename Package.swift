@@ -8,8 +8,8 @@ let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let ffi: Target = FileManager.default.fileExists(atPath: root.appendingPathComponent(local).path)
     ? .binaryTarget(name: "CaptureCoreFFI", path: local)
     : .binaryTarget(name: "CaptureCoreFFI",
-                    url: "https://github.com/il-figlio/capture-core/releases/download/v0.1.1/CaptureCoreFFI.xcframework.zip",
-                    checksum: "c1a38f941a7625312be73ba33793114bff9bc24e09ec9a523121ceed26dd0aa3")
+                    url: "https://github.com/il-figlio/capture-core/releases/download/v0.1.2/CaptureCoreFFI.xcframework.zip",
+                    checksum: "83abe4ee1ef8026871b8c901cdc54d09342f93b320f53dd779ce031fc1a88381")
 
 let package = Package(
     name: "CaptureCore",

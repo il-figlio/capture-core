@@ -21,14 +21,14 @@ Licensed under [Apache-2.0](LICENSE). This standalone toolkit does not include t
 **Python 3.9+.** The wheel holds the SDK and its examples. It has no Rust worker, so `pixels.render`, `pixels.measure` and `pixels.apply_cube` need one built from source.
 
 ```sh
-python3 -m pip install https://github.com/il-figlio/capture-core/releases/download/v0.1.1/capture_core-0.1.1-py3-none-any.whl
+python3 -m pip install https://github.com/il-figlio/capture-core/releases/download/v0.1.2/capture_core-0.1.2-py3-none-any.whl
 python3 -m capture_core.registry
 cargo build --release --locked --offline --bin capture-pixels
 ```
 
 Run the last command in a checkout. Then pass `binary="target/release/capture-pixels"` in Python or `--binary` on the command line.
 
-**Swift 5.9+.** Add `https://github.com/il-figlio/capture-core.git` at exact version `0.1.1` in Xcode or `Package.swift`, then link the `CaptureCore` product. It supports macOS 11+, iOS 13+ devices and arm64 simulators.
+**Swift 5.9+.** Add `https://github.com/il-figlio/capture-core.git` at exact version `0.1.2` in Xcode or `Package.swift`, then link the `CaptureCore` product. It supports macOS 11+, iOS 13+ devices and arm64 simulators.
 
 ```swift
 import CaptureCore
